@@ -1,0 +1,928 @@
+```html
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PassGuard - Premium Password Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Supabase JS Client -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <!-- Modern Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --brand-primary: #6366f1; /* Indigo 500 */
+            --brand-secondary: #a855f7; /* Purple 500 */
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #020617; /* Slate 950 */
+            background-image: radial-gradient(circle at 50% 0%, rgba(99, 102, 241, 0.15) 0%, rgba(2, 6, 23, 1) 50%);
+            background-attachment: fixed;
+            color: #f8fafc;
+        }
+
+        .font-mono-custom {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        /* Modern Range Slider */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]:focus {
+            outline: none;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 24px;
+            width: 24px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 3px solid var(--brand-primary);
+            cursor: pointer;
+            margin-top: -10px;
+            box-shadow: 0 0 10px rgba(99, 102, 241, 0.5);
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 999px;
+        }
+        
+        /* Premium Glass Panel */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        .glass-nav {
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        /* Text Gradient */
+        .text-gradient {
+            background: linear-gradient(135deg, #818cf8 0%, #c084fc 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Animations */
+        .hidden-view {
+            display: none !important;
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Toast Animation */
+        @keyframes slideInUp {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes fadeOut {
+            from { opacity: 1; transform: scale(0.95); }
+            to { opacity: 0; transform: scale(0.9); }
+        }
+        .toast-enter {
+            animation: slideInUp 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        .toast-exit {
+            animation: fadeOut 0.3s ease-out forwards;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-indigo-500/30 selection:text-indigo-200">
+
+    <!-- Floating Navigation -->
+    <div class="fixed top-0 left-0 right-0 z-50 p-4 sm:p-6 pointer-events-none">
+        <nav class="glass-nav max-w-5xl mx-auto rounded-2xl px-4 sm:px-6 h-16 flex items-center justify-between pointer-events-auto shadow-lg shadow-black/20">
+            <div class="flex items-center gap-3 cursor-pointer group" onclick="navigateTo('generator')">
+                <div class="bg-gradient-to-tr from-indigo-500 to-purple-500 p-2 rounded-xl group-hover:scale-105 transition-transform">
+                    <i data-lucide="shield-check" class="text-white w-5 h-5"></i>
+                </div>
+                <span class="font-bold text-xl tracking-tight text-white">PassGuard</span>
+            </div>
+            
+            <!-- Nav Links -->
+            <div class="flex items-center space-x-2 sm:space-x-4">
+                <button onclick="navigateTo('generator')" class="text-slate-400 hover:text-white px-3 py-2 rounded-lg text-sm font-semibold transition-all hover:bg-white/5 hidden sm:block">Generator</button>
+                
+                <!-- Authenticated Links -->
+                <div id="nav-auth-group" class="hidden flex items-center gap-2 sm:gap-3">
+                    <button onclick="navigateTo('manager')" class="text-slate-300 hover:text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all bg-white/5 hover:bg-white/10 flex items-center gap-2">
+                        <i data-lucide="layout-grid" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Brankas</span>
+                    </button>
+                    <button onclick="logout()" class="text-slate-400 hover:text-red-400 px-3 py-2 rounded-lg text-sm font-semibold transition-all hover:bg-red-500/10 flex items-center gap-2">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- Unauthenticated Links -->
+                <div id="nav-guest-group" class="flex items-center">
+                    <button onclick="navigateTo('auth')" class="bg-white text-slate-900 hover:bg-slate-200 px-5 py-2 rounded-lg text-sm font-bold transition-all flex items-center gap-2 shadow-lg shadow-white/10 hover:scale-105 active:scale-95">
+                        Login
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </nav>
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow flex items-center justify-center p-4 pt-28 sm:pt-32 pb-12">
+        <div class="max-w-5xl w-full">
+
+            <!-- 1. GENERATOR VIEW -->
+            <div id="view-generator" class="view-section fade-in w-full max-w-xl mx-auto">
+                <div class="text-center mb-10">
+                    <div class="inline-flex items-center justify-center px-3 py-1 mb-4 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-xs font-semibold tracking-wide uppercase">
+                        Keamanan Tingkat Lanjut
+                    </div>
+                    <h1 class="text-4xl sm:text-5xl font-extrabold text-white mb-4 tracking-tight">Generate <span class="text-gradient">Kata Sandi</span> Kuat</h1>
+                    <p class="text-slate-400 text-sm sm:text-base max-w-md mx-auto">Lindungi akun digital Anda dengan kombinasi kata sandi acak yang mustahil untuk ditebak.</p>
+                </div>
+
+                <div class="glass-panel rounded-3xl p-6 sm:p-8">
+                    <!-- Password Display Area -->
+                    <div class="relative bg-[#090e1a] rounded-2xl p-6 mb-8 border border-slate-800 flex items-center justify-between group overflow-hidden">
+                        <!-- Background Glow effect -->
+                        <div class="absolute -inset-1 bg-gradient-to-r from-indigo-500 to-purple-500 rounded-2xl blur opacity-0 group-hover:opacity-20 transition duration-500"></div>
+                        
+                        <div id="generated-password" class="font-mono-custom text-2xl sm:text-3xl text-white tracking-widest break-all pr-12 select-all relative z-10">P@ssw0rd123!</div>
+                        
+                        <button onclick="copyGeneratedPassword()" class="absolute right-4 z-10 text-slate-400 hover:text-white transition-all p-3 bg-white/5 rounded-xl hover:bg-white/10 hover:scale-105 active:scale-95 group/btn">
+                            <i data-lucide="copy" class="w-5 h-5 group-hover/btn:hidden"></i>
+                            <i data-lucide="check" class="w-5 h-5 hidden group-hover/btn:block text-emerald-400"></i>
+                        </button>
+                    </div>
+
+                    <!-- Strength Indicator -->
+                    <div class="mb-8 bg-white/5 rounded-2xl p-5 border border-white/5">
+                        <div class="flex justify-between items-end mb-3">
+                            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Kekuatan Sandi</span>
+                            <span id="strength-text" class="text-sm font-bold text-yellow-400 bg-yellow-400/10 px-3 py-1 rounded-full">Menengah</span>
+                        </div>
+                        <div class="flex gap-2 h-2 w-full">
+                            <div id="strength-bar-1" class="h-full flex-1 rounded-full bg-yellow-500 transition-all duration-300"></div>
+                            <div id="strength-bar-2" class="h-full flex-1 rounded-full bg-yellow-500 transition-all duration-300"></div>
+                            <div id="strength-bar-3" class="h-full flex-1 rounded-full bg-yellow-500/20 transition-all duration-300"></div>
+                            <div id="strength-bar-4" class="h-full flex-1 rounded-full bg-yellow-500/20 transition-all duration-300"></div>
+                        </div>
+                    </div>
+
+                    <!-- Controls -->
+                    <div class="space-y-6">
+                        <!-- Length Slider -->
+                        <div class="bg-white/5 rounded-2xl p-5 border border-white/5">
+                            <div class="flex justify-between items-center mb-4">
+                                <label class="text-sm font-semibold text-slate-300">Panjang Karakter</label>
+                                <div class="bg-indigo-500/20 text-indigo-300 font-bold px-3 py-1 rounded-lg text-sm border border-indigo-500/30">
+                                    <span id="length-val">16</span>
+                                </div>
+                            </div>
+                            <input type="range" id="pass-length" min="8" max="64" value="16" oninput="updateLength(this.value)">
+                        </div>
+
+                        <!-- Toggles Grid -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <!-- Toggle Item -->
+                            <label class="flex items-center justify-between p-4 bg-white/5 border border-white/5 rounded-2xl cursor-pointer hover:bg-white/10 transition-all group">
+                                <div class="flex items-center gap-3">
+                                    <div class="bg-slate-800 p-2 rounded-lg text-slate-300 group-hover:text-indigo-400 transition-colors">
+                                        <span class="font-mono-custom font-bold">ABC</span>
+                                    </div>
+                                    <span class="text-sm font-semibold text-slate-200">Huruf Besar</span>
+                                </div>
+                                <div class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="chk-upper" class="sr-only peer" checked onchange="generatePassword()">
+                                    <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:bg-indigo-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+                                </div>
+                            </label>
+                            
+                            <!-- Toggle Item -->
+                            <label class="flex items-center justify-between p-4 bg-white/5 border border-white/5 rounded-2xl cursor-pointer hover:bg-white/10 transition-all group">
+                                <div class="flex items-center gap-3">
+                                    <div class="bg-slate-800 p-2 rounded-lg text-slate-300 group-hover:text-indigo-400 transition-colors">
+                                        <span class="font-mono-custom font-bold">abc</span>
+                                    </div>
+                                    <span class="text-sm font-semibold text-slate-200">Huruf Kecil</span>
+                                </div>
+                                <div class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="chk-lower" class="sr-only peer" checked onchange="generatePassword()">
+                                    <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:bg-indigo-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+                                </div>
+                            </label>
+
+                            <!-- Toggle Item -->
+                            <label class="flex items-center justify-between p-4 bg-white/5 border border-white/5 rounded-2xl cursor-pointer hover:bg-white/10 transition-all group">
+                                <div class="flex items-center gap-3">
+                                    <div class="bg-slate-800 p-2 rounded-lg text-slate-300 group-hover:text-indigo-400 transition-colors">
+                                        <span class="font-mono-custom font-bold">123</span>
+                                    </div>
+                                    <span class="text-sm font-semibold text-slate-200">Angka</span>
+                                </div>
+                                <div class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="chk-numbers" class="sr-only peer" checked onchange="generatePassword()">
+                                    <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:bg-indigo-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+                                </div>
+                            </label>
+
+                            <!-- Toggle Item -->
+                            <label class="flex items-center justify-between p-4 bg-white/5 border border-white/5 rounded-2xl cursor-pointer hover:bg-white/10 transition-all group">
+                                <div class="flex items-center gap-3">
+                                    <div class="bg-slate-800 p-2 rounded-lg text-slate-300 group-hover:text-indigo-400 transition-colors">
+                                        <span class="font-mono-custom font-bold">!@#</span>
+                                    </div>
+                                    <span class="text-sm font-semibold text-slate-200">Simbol</span>
+                                </div>
+                                <div class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="chk-symbols" class="sr-only peer" checked onchange="generatePassword()">
+                                    <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:bg-indigo-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+                                </div>
+                            </label>
+                        </div>
+
+                        <button onclick="generatePassword()" class="w-full bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white font-bold py-4 rounded-2xl transition-all shadow-lg shadow-indigo-500/25 flex justify-center items-center gap-2 mt-6 hover:scale-[1.02] active:scale-[0.98]">
+                            <i data-lucide="sparkles" class="w-5 h-5"></i>
+                            Generate Ulang Sandi
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. AUTH VIEW -->
+            <div id="view-auth" class="view-section hidden-view fade-in w-full max-w-md mx-auto">
+                <div class="glass-panel rounded-3xl p-8 sm:p-10 relative overflow-hidden">
+                    <!-- Glow blob behind -->
+                    <div class="absolute top-0 right-0 w-32 h-32 bg-indigo-500/20 rounded-full blur-3xl -z-10"></div>
+                    <div class="absolute bottom-0 left-0 w-32 h-32 bg-purple-500/20 rounded-full blur-3xl -z-10"></div>
+
+                    <!-- Toggle Login/Register -->
+                    <div class="flex p-1 bg-black/40 rounded-xl mb-8 border border-white/5">
+                        <button id="tab-login" onclick="switchAuthMode('login')" class="flex-1 py-2.5 text-sm font-bold rounded-lg bg-white text-slate-900 shadow-md transition-all">Masuk</button>
+                        <button id="tab-register" onclick="switchAuthMode('register')" class="flex-1 py-2.5 text-sm font-bold rounded-lg text-slate-400 hover:text-white transition-all">Daftar</button>
+                    </div>
+
+                    <div class="text-center mb-8">
+                        <div class="inline-flex justify-center items-center w-12 h-12 rounded-full bg-indigo-500/10 text-indigo-400 mb-4">
+                            <i data-lucide="fingerprint" class="w-6 h-6"></i>
+                        </div>
+                        <h2 id="auth-title" class="text-2xl font-extrabold text-white">Selamat Datang</h2>
+                        <p class="text-slate-400 text-sm mt-1">Masuk untuk mengakses brankas Anda.</p>
+                    </div>
+
+                    <form id="auth-form" onsubmit="handleAuth(event)" class="space-y-5">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Email Address</label>
+                            <input type="email" id="auth-email" required class="w-full bg-[#090e1a] border border-slate-700 rounded-xl px-4 py-3.5 text-white focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all font-medium" placeholder="nama@email.com">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Password</label>
+                            <div class="relative group">
+                                <input type="password" id="auth-password" required class="w-full bg-[#090e1a] border border-slate-700 rounded-xl px-4 py-3.5 text-white focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all font-medium" placeholder="••••••••">
+                                <button type="button" onclick="togglePasswordVisibility('auth-password')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-indigo-400 transition-colors p-1">
+                                    <i data-lucide="eye" class="w-5 h-5"></i>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <button type="submit" id="auth-submit-btn" class="w-full bg-white text-slate-900 hover:bg-slate-200 font-bold py-4 rounded-xl transition-all shadow-lg hover:shadow-white/20 mt-8 flex justify-center items-center gap-2 hover:scale-[1.02] active:scale-[0.98]">
+                            Lanjutkan
+                            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </button>
+                    </form>
+                    
+                    <p class="text-xs text-slate-500 text-center mt-8 flex items-center justify-center gap-1.5">
+                        <i data-lucide="lock" class="w-3 h-3"></i>
+                        Aman terenkripsi oleh Supabase
+                    </p>
+                </div>
+            </div>
+
+            <!-- 3. MANAGER VIEW -->
+            <div id="view-manager" class="view-section hidden-view fade-in w-full">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-end mb-10 gap-6">
+                    <div>
+                        <div class="inline-flex items-center gap-2 px-3 py-1 mb-3 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-bold tracking-wide uppercase">
+                            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                            Brankas Pribadi
+                        </div>
+                        <h1 class="text-3xl sm:text-4xl font-extrabold text-white mb-2">Password Manager</h1>
+                        <p class="text-slate-400">Kelola kredensial akun Anda dengan aman di satu tempat.</p>
+                    </div>
+                    <button onclick="openAddModal()" class="bg-indigo-500 hover:bg-indigo-600 text-white px-6 py-3 rounded-xl text-sm font-bold transition-all shadow-lg shadow-indigo-500/25 flex items-center gap-2 hover:scale-105 active:scale-95 whitespace-nowrap">
+                        <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                        Tambah Akun
+                    </button>
+                </div>
+
+                <!-- Empty State -->
+                <div id="empty-state" class="glass-panel rounded-3xl p-16 text-center border border-dashed border-slate-600 flex flex-col items-center justify-center">
+                    <div class="relative mb-6">
+                        <div class="absolute inset-0 bg-indigo-500/20 blur-xl rounded-full"></div>
+                        <div class="bg-[#090e1a] p-5 rounded-2xl border border-slate-800 relative z-10">
+                            <i data-lucide="key-square" class="w-12 h-12 text-indigo-400"></i>
+                        </div>
+                    </div>
+                    <h3 class="text-2xl font-bold text-white mb-2">Brankas Kosong</h3>
+                    <p class="text-slate-400 mb-8 max-w-md mx-auto">Anda belum menyimpan kata sandi apa pun. Mulai tambahkan akun untuk mengelolanya secara aman.</p>
+                    <button onclick="openAddModal()" class="text-indigo-400 hover:text-indigo-300 font-semibold text-sm flex items-center gap-1 transition-colors">
+                        Tambah sekarang <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- List of Passwords -->
+                <div id="password-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 hidden-view">
+                    <!-- Items will be injected here by JS -->
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Add Password Modal -->
+    <div id="add-modal" class="fixed inset-0 z-[100] bg-black/60 backdrop-blur-md hidden flex items-center justify-center p-4">
+        <div class="glass-panel w-full max-w-md rounded-3xl p-8 shadow-2xl animate-[slideInUp_0.3s_cubic-bezier(0.175,0.885,0.32,1.275)] relative overflow-hidden">
+            <!-- Modal Background Glow -->
+            <div class="absolute top-0 right-0 w-32 h-32 bg-indigo-500/10 rounded-full blur-3xl -z-10"></div>
+            
+            <div class="flex justify-between items-center mb-8">
+                <h3 class="text-2xl font-extrabold text-white">Tambah Akun</h3>
+                <button onclick="closeAddModal()" class="text-slate-500 hover:text-white bg-white/5 hover:bg-white/10 p-2 rounded-full transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="add-password-form" onsubmit="saveNewPassword(event)" class="space-y-5">
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Nama Platform (Web/App)</label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                            <i data-lucide="globe" class="w-4 h-4 text-slate-500"></i>
+                        </div>
+                        <input type="text" id="add-site" required class="w-full bg-[#090e1a] border border-slate-700 rounded-xl pl-11 pr-4 py-3.5 text-white focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all font-medium" placeholder="Misal: Google, Netflix">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Username / Email</label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                            <i data-lucide="user" class="w-4 h-4 text-slate-500"></i>
+                        </div>
+                        <input type="text" id="add-username" required class="w-full bg-[#090e1a] border border-slate-700 rounded-xl pl-11 pr-4 py-3.5 text-white focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all font-medium" placeholder="Masukkan ID / Email">
+                    </div>
+                </div>
+                <div>
+                    <div class="flex justify-between items-end mb-2">
+                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider">Password</label>
+                        <button type="button" onclick="fillWithGenerated()" class="text-xs font-bold text-indigo-400 hover:text-indigo-300 flex items-center gap-1 bg-indigo-500/10 px-2 py-1 rounded-md transition-colors">
+                            <i data-lucide="wand-2" class="w-3 h-3"></i> Acak Otomatis
+                        </button>
+                    </div>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                            <i data-lucide="key" class="w-4 h-4 text-slate-500"></i>
+                        </div>
+                        <input type="password" id="add-pass" required class="w-full bg-[#090e1a] border border-slate-700 rounded-xl pl-11 pr-12 py-3.5 text-white focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all font-medium font-mono-custom" placeholder="••••••••">
+                        <button type="button" onclick="togglePasswordVisibility('add-pass')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-indigo-400 transition-colors p-1">
+                            <i data-lucide="eye" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="flex gap-3 pt-4">
+                    <button type="button" onclick="closeAddModal()" class="flex-1 bg-transparent border border-slate-700 hover:bg-slate-800 text-white font-bold py-3.5 rounded-xl transition-colors">Batal</button>
+                    <button type="submit" class="flex-1 bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-3.5 rounded-xl transition-all shadow-lg shadow-indigo-500/25">Simpan Akun</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-6 right-6 z-[200] flex flex-col gap-3 pointer-events-none"></div>
+
+    <script>
+        // --- SUPABASE CONFIGURATION ---
+        // PENTING: Ganti dengan URL dan Anon Key dari Project Supabase Anda!
+        const SUPABASE_URL = 'https://YOUR_PROJECT_ID.supabase.co';
+        const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+        
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        // --- STATE MANAGEMENT ---
+        let currentUser = null; 
+        let authMode = 'login'; 
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', async () => {
+            lucide.createIcons();
+            generatePassword(); 
+            
+            // Cek status sesi saat halaman dimuat
+            const { data: { session } } = await supabase.auth.getSession();
+            currentUser = session?.user || null;
+            checkAuthState();
+
+            // Dengarkan perubahan status login/logout
+            supabase.auth.onAuthStateChange((_event, session) => {
+                currentUser = session?.user || null;
+                checkAuthState();
+            });
+        });
+
+        // --- UI NAVIGATION ---
+        function navigateTo(viewName) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden-view'));
+            
+            if(viewName === 'manager' && !currentUser) {
+                showToast("Akses ditolak. Silakan login.", "error");
+                viewName = 'auth';
+            }
+
+            const targetView = document.getElementById(`view-${viewName}`);
+            targetView.classList.remove('hidden-view');
+            // Re-trigger animation
+            targetView.classList.remove('fade-in');
+            void targetView.offsetWidth; // trigger reflow
+            targetView.classList.add('fade-in');
+
+            if(viewName === 'manager') {
+                renderManagerList();
+            }
+        }
+
+        // --- AUTHENTICATION LOGIC ---
+        function checkAuthState() {
+            const guestGroup = document.getElementById('nav-guest-group');
+            const authGroup = document.getElementById('nav-auth-group');
+
+            if (currentUser) {
+                guestGroup.classList.add('hidden');
+                authGroup.classList.remove('hidden');
+                if(!document.getElementById('view-auth').classList.contains('hidden-view')) {
+                    navigateTo('manager');
+                }
+            } else {
+                guestGroup.classList.remove('hidden');
+                authGroup.classList.add('hidden');
+                if(!document.getElementById('view-manager').classList.contains('hidden-view')){
+                    navigateTo('generator');
+                }
+            }
+        }
+
+        function switchAuthMode(mode) {
+            authMode = mode;
+            const tabLogin = document.getElementById('tab-login');
+            const tabReg = document.getElementById('tab-register');
+            const title = document.getElementById('auth-title');
+            const submitBtn = document.getElementById('auth-submit-btn');
+
+            if(mode === 'login') {
+                tabLogin.className = "flex-1 py-2.5 text-sm font-bold rounded-lg bg-white text-slate-900 shadow-md transition-all";
+                tabReg.className = "flex-1 py-2.5 text-sm font-bold rounded-lg text-slate-400 hover:text-white transition-all bg-transparent shadow-none";
+                title.innerText = "Selamat Datang";
+                submitBtn.innerHTML = `Lanjutkan <i data-lucide="arrow-right" class="w-4 h-4"></i>`;
+            } else {
+                tabReg.className = "flex-1 py-2.5 text-sm font-bold rounded-lg bg-white text-slate-900 shadow-md transition-all";
+                tabLogin.className = "flex-1 py-2.5 text-sm font-bold rounded-lg text-slate-400 hover:text-white transition-all bg-transparent shadow-none";
+                title.innerText = "Buat Brankas";
+                submitBtn.innerHTML = `Daftar Sekarang <i data-lucide="user-plus" class="w-4 h-4"></i>`;
+            }
+            lucide.createIcons();
+        }
+
+        async function handleAuth(e) {
+            e.preventDefault();
+            const emailVal = document.getElementById('auth-email').value.trim();
+            const passVal = document.getElementById('auth-password').value;
+            const submitBtn = document.getElementById('auth-submit-btn');
+
+            if(!emailVal || !passVal) {
+                showToast("Email dan Password wajib diisi!", "error");
+                return;
+            }
+
+            submitBtn.disabled = true;
+            const originalHTML = submitBtn.innerHTML;
+            submitBtn.innerHTML = `<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i> Memproses...`;
+            lucide.createIcons();
+
+            try {
+                if(authMode === 'register') {
+                    const { data, error } = await supabase.auth.signUp({
+                        email: emailVal,
+                        password: passVal,
+                    });
+                    if (error) throw error;
+                    showToast("Pendaftaran berhasil! Cek email jika diperlukan.", "success");
+                    switchAuthMode('login');
+                } else {
+                    const { data, error } = await supabase.auth.signInWithPassword({
+                        email: emailVal,
+                        password: passVal,
+                    });
+                    if (error) throw error;
+                    showToast("Login berhasil!", "success");
+                    document.getElementById('auth-form').reset();
+                    navigateTo('manager');
+                }
+            } catch (error) {
+                showToast(error.message, "error");
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalHTML;
+                lucide.createIcons();
+            }
+        }
+
+        async function logout() {
+            await supabase.auth.signOut();
+            showToast("Anda telah keluar dari brankas.", "success");
+            navigateTo('generator');
+        }
+
+        // --- PASSWORD GENERATOR LOGIC ---
+        const charSets = {
+            upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+            lower: 'abcdefghijklmnopqrstuvwxyz',
+            numbers: '0123456789',
+            symbols: '!@#$%^&*()_+~`|}{[]:;?><,./-='
+        };
+
+        function updateLength(val) {
+            document.getElementById('length-val').innerText = val;
+            generatePassword();
+        }
+
+        function generatePassword() {
+            const length = document.getElementById('pass-length').value;
+            const useUpper = document.getElementById('chk-upper').checked;
+            const useLower = document.getElementById('chk-lower').checked;
+            const useNumbers = document.getElementById('chk-numbers').checked;
+            const useSymbols = document.getElementById('chk-symbols').checked;
+
+            let charset = '';
+            if (useUpper) charset += charSets.upper;
+            if (useLower) charset += charSets.lower;
+            if (useNumbers) charset += charSets.numbers;
+            if (useSymbols) charset += charSets.symbols;
+
+            if (charset === '') {
+                document.getElementById('generated-password').innerText = 'Pilih kriteria!';
+                updateStrength(0);
+                return;
+            }
+
+            let password = '';
+            if(useUpper) password += charSets.upper[Math.floor(Math.random() * charSets.upper.length)];
+            if(useLower) password += charSets.lower[Math.floor(Math.random() * charSets.lower.length)];
+            if(useNumbers) password += charSets.numbers[Math.floor(Math.random() * charSets.numbers.length)];
+            if(useSymbols) password += charSets.symbols[Math.floor(Math.random() * charSets.symbols.length)];
+
+            for (let i = password.length; i < length; i++) {
+                const randomIndex = Math.floor(Math.random() * charset.length);
+                password += charset[randomIndex];
+            }
+
+            password = password.split('').sort(() => 0.5 - Math.random()).join('');
+            document.getElementById('generated-password').innerText = password;
+            updateStrength(length, useUpper, useLower, useNumbers, useSymbols);
+        }
+
+        function updateStrength(length, u, l, n, s) {
+            const bars = [
+                document.getElementById('strength-bar-1'),
+                document.getElementById('strength-bar-2'),
+                document.getElementById('strength-bar-3'),
+                document.getElementById('strength-bar-4')
+            ];
+            const text = document.getElementById('strength-text');
+
+            let typesCount = u + l + n + s;
+            
+            // Reset base class
+            bars.forEach(b => { b.className = 'h-full flex-1 rounded-full transition-all duration-300 bg-slate-800'; });
+
+            if (length < 1) {
+                text.innerText = "KOSONG";
+                text.className = "text-xs font-bold px-3 py-1 rounded-full bg-slate-800 text-slate-400";
+                return;
+            }
+
+            if (length < 10 || typesCount < 2) {
+                bars[0].classList.replace('bg-slate-800', 'bg-red-500');
+                text.innerText = "LEMAH";
+                text.className = "text-xs font-bold px-3 py-1 rounded-full bg-red-500/10 text-red-400 border border-red-500/20";
+            } else if (length < 14 || typesCount < 3) {
+                bars[0].classList.replace('bg-slate-800', 'bg-yellow-500');
+                bars[1].classList.replace('bg-slate-800', 'bg-yellow-500');
+                text.innerText = "MENENGAH";
+                text.className = "text-xs font-bold px-3 py-1 rounded-full bg-yellow-500/10 text-yellow-400 border border-yellow-500/20";
+            } else if (length < 18) {
+                bars[0].classList.replace('bg-slate-800', 'bg-emerald-400');
+                bars[1].classList.replace('bg-slate-800', 'bg-emerald-400');
+                bars[2].classList.replace('bg-slate-800', 'bg-emerald-400');
+                text.innerText = "KUAT";
+                text.className = "text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
+            } else {
+                bars.forEach(b => b.classList.replace('bg-slate-800', 'bg-indigo-500'));
+                text.innerText = "SANGAT KUAT";
+                text.className = "text-xs font-bold px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 shadow-[0_0_10px_rgba(99,102,241,0.5)]";
+            }
+        }
+
+        function copyGeneratedPassword() {
+            const pwd = document.getElementById('generated-password').innerText;
+            if(pwd === 'Pilih kriteria!') return;
+            copyToClipboard(pwd, "Kata sandi disalin!");
+        }
+
+        // --- PASSWORD MANAGER LOGIC (SUPABASE DB) ---
+        function openAddModal() {
+            document.getElementById('add-modal').classList.remove('hidden');
+            document.getElementById('add-password-form').reset();
+            const passInput = document.getElementById('add-pass');
+            passInput.type = "password";
+            passInput.nextElementSibling.innerHTML = `<i data-lucide="eye" class="w-5 h-5"></i>`;
+            lucide.createIcons();
+        }
+
+        function closeAddModal() {
+            document.getElementById('add-modal').classList.add('hidden');
+        }
+
+        function fillWithGenerated() {
+            const length = 16;
+            const charset = charSets.upper + charSets.lower + charSets.numbers + charSets.symbols;
+            let p = '';
+            for(let i=0; i<length; i++) p += charset[Math.floor(Math.random() * charset.length)];
+            
+            const passInput = document.getElementById('add-pass');
+            passInput.type = 'text'; 
+            passInput.value = p;
+            passInput.nextElementSibling.innerHTML = `<i data-lucide="eye-off" class="w-5 h-5"></i>`;
+            lucide.createIcons();
+        }
+
+        async function saveNewPassword(e) {
+            e.preventDefault();
+            const site = document.getElementById('add-site').value.trim();
+            const uname = document.getElementById('add-username').value.trim();
+            const pass = document.getElementById('add-pass').value;
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+
+            if(!currentUser) {
+                showToast("Sesi habis, silakan login kembali", "error");
+                return;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.innerText = "Menyimpan...";
+
+            try {
+                const { error } = await supabase
+                    .from('passwords')
+                    .insert([{ 
+                        user_id: currentUser.id, 
+                        site: site, 
+                        username: uname, 
+                        password: pass 
+                    }]);
+
+                if (error) throw error;
+
+                showToast("Sandi berhasil disimpan ke Brankas!", "success");
+                closeAddModal();
+                renderManagerList(); // Refresh data dari DB
+            } catch (error) {
+                showToast("Gagal menyimpan: " + error.message, "error");
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerText = "Simpan Akun";
+            }
+        }
+
+        async function deletePassword(id) {
+            if(!confirm("Yakin ingin menghapus kata sandi ini permanen?")) return;
+            try {
+                const { error } = await supabase
+                    .from('passwords')
+                    .delete()
+                    .eq('id', id);
+                    
+                if (error) throw error;
+                showToast("Data dihapus.", "success");
+                renderManagerList();
+            } catch (error) {
+                showToast("Gagal menghapus: " + error.message, "error");
+            }
+        }
+
+        async function renderManagerList() {
+            const listEl = document.getElementById('password-list');
+            const emptyEl = document.getElementById('empty-state');
+            
+            if(!currentUser) return;
+
+            try {
+                const { data: userPasswords, error } = await supabase
+                    .from('passwords')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+
+                if (error) throw error;
+
+                if (!userPasswords || userPasswords.length === 0) {
+                    listEl.classList.add('hidden-view');
+                    emptyEl.classList.remove('hidden-view');
+                } else {
+                    emptyEl.classList.add('hidden-view');
+                    listEl.classList.remove('hidden-view');
+                    
+                    listEl.innerHTML = '';
+                    userPasswords.forEach((item, idx) => {
+                        // Create visual avatar based on site name initial
+                        const initial = item.site.charAt(0).toUpperCase();
+                        const colors = ['bg-indigo-500', 'bg-purple-500', 'bg-emerald-500', 'bg-rose-500', 'bg-amber-500', 'bg-cyan-500'];
+                        const bgColor = colors[item.site.length % colors.length];
+
+                        const card = document.createElement('div');
+                        // Add slight animation delay for waterfall effect
+                        card.style.animationDelay = `${idx * 50}ms`;
+                        card.className = "glass-panel rounded-3xl p-6 border-t border-white/5 relative group animate-[slideInUp_0.4s_ease-out_both] hover:-translate-y-1 hover:shadow-2xl transition-all duration-300";
+                        
+                        card.innerHTML = `
+                            <div class="flex items-center gap-4 mb-6">
+                                <div class="w-12 h-12 rounded-2xl ${bgColor} flex items-center justify-center text-white font-extrabold text-xl shadow-lg">
+                                    ${initial}
+                                </div>
+                                <div class="flex-1 overflow-hidden">
+                                    <h4 class="font-bold text-lg text-white truncate">${escapeHTML(item.site)}</h4>
+                                    <p class="text-xs text-slate-400 truncate">Ditambahkan baru-baru ini</p>
+                                </div>
+                                <button onclick="deletePassword('${item.id}')" class="w-8 h-8 rounded-full bg-red-500/10 text-red-400 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all hover:bg-red-500 hover:text-white shrink-0">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+
+                            <div class="space-y-3 bg-[#090e1a] p-4 rounded-2xl border border-slate-800">
+                                <div class="flex items-center justify-between group/field">
+                                    <div class="flex items-center gap-2 overflow-hidden text-slate-300">
+                                        <i data-lucide="user" class="w-4 h-4 text-slate-500 shrink-0"></i>
+                                        <span class="text-sm font-medium truncate">${escapeHTML(item.username)}</span>
+                                    </div>
+                                    <button onclick="copyToClipboard('${escapeHTML(item.username)}', 'Username disalin!')" class="text-slate-500 hover:text-indigo-400 bg-white/5 p-1.5 rounded-lg opacity-0 group-hover/field:opacity-100 transition-all">
+                                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                </div>
+
+                                <div class="h-px w-full bg-slate-800/50"></div>
+
+                                <div class="flex items-center justify-between group/field">
+                                    <div class="flex items-center gap-2 overflow-hidden w-full text-slate-300">
+                                        <i data-lucide="key" class="w-4 h-4 text-slate-500 shrink-0"></i>
+                                        <input type="password" readonly value="${escapeHTML(item.password)}" id="pass-val-${item.id}" class="bg-transparent text-sm w-full focus:outline-none cursor-default font-mono-custom border-none p-0 tracking-wider">
+                                    </div>
+                                    <div class="flex items-center gap-1 opacity-0 group-hover/field:opacity-100 transition-all shrink-0 bg-[#090e1a] pl-2">
+                                        <button onclick="toggleCardPassword('pass-val-${item.id}', this)" class="text-slate-500 hover:text-indigo-400 bg-white/5 p-1.5 rounded-lg transition-colors">
+                                            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                        <button onclick="copyToClipboard('${escapeHTML(item.password)}', 'Password disalin!')" class="text-slate-500 hover:text-indigo-400 bg-white/5 p-1.5 rounded-lg transition-colors">
+                                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                        listEl.appendChild(card);
+                    });
+                    lucide.createIcons();
+                }
+            } catch(error) {
+                showToast("Gagal memuat data", "error");
+            }
+        }
+
+        // --- UTILS ---
+        function togglePasswordVisibility(inputId) {
+            const input = document.getElementById(inputId);
+            const btn = input.nextElementSibling;
+            if (input.type === "password") {
+                input.type = "text";
+                btn.innerHTML = `<i data-lucide="eye-off" class="w-5 h-5"></i>`;
+            } else {
+                input.type = "password";
+                btn.innerHTML = `<i data-lucide="eye" class="w-5 h-5"></i>`;
+            }
+            lucide.createIcons();
+        }
+
+        function toggleCardPassword(inputId, btnEl) {
+            const input = document.getElementById(inputId);
+            if(input.type === 'password') {
+                input.type = 'text';
+                btnEl.innerHTML = `<i data-lucide="eye-off" class="w-3.5 h-3.5"></i>`;
+                input.classList.remove('tracking-wider'); // Hapus tracking agar text biasa tidak terlalu renggang
+            } else {
+                input.type = 'password';
+                btnEl.innerHTML = `<i data-lucide="eye" class="w-3.5 h-3.5"></i>`;
+                input.classList.add('tracking-wider');
+            }
+            lucide.createIcons();
+        }
+
+        function copyToClipboard(text, successMsg) {
+            const el = document.createElement('textarea');
+            el.value = text;
+            document.body.appendChild(el);
+            el.select();
+            try {
+                document.execCommand('copy');
+                showToast(successMsg, "success");
+            } catch (err) {
+                showToast("Gagal menyalin text.", "error");
+            }
+            document.body.removeChild(el);
+        }
+
+        function showToast(message, type = "success") {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const isSuccess = type === 'success';
+            const bgColor = isSuccess ? 'bg-[#0f172a]' : 'bg-red-950';
+            const borderColor = isSuccess ? 'border-indigo-500/50' : 'border-red-500/50';
+            const iconColor = isSuccess ? 'text-indigo-400' : 'text-red-400';
+            const icon = isSuccess ? 'check-circle' : 'alert-circle';
+
+            toast.className = `flex items-center gap-3 ${bgColor} border ${borderColor} text-white px-5 py-4 rounded-2xl shadow-2xl toast-enter pointer-events-auto`;
+            toast.innerHTML = `
+                <div class="${isSuccess ? 'bg-indigo-500/10' : 'bg-red-500/10'} p-1.5 rounded-lg">
+                    <i data-lucide="${icon}" class="w-5 h-5 ${iconColor}"></i>
+                </div>
+                <span class="text-sm font-bold tracking-wide">${message}</span>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.classList.replace('toast-enter', 'toast-exit');
+                setTimeout(() => {
+                    toast.remove();
+                }, 300);
+            }, 3500);
+        }
+
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, 
+                tag => ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    "'": '&#39;',
+                    '"': '&quot;'
+                }[tag] || tag)
+            );
+        }
+    </script>
+</body>
+</html>
+
+
+```
